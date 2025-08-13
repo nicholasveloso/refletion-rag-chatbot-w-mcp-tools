@@ -1,0 +1,14 @@
+# Venv
+bin
+include
+lib
+lib64
+share
+pyvenv.cfg
+.venv*
+
+# Cached/Compiled Python
+__pycache__
+*.pyc
+
+images

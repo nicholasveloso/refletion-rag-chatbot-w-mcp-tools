@@ -1,0 +1,41 @@
+# Compose para debug local - nunca subir para produção, por usar recursos do host por completo
+
+services:
+# Sobe o serviço do Rabbit MQ para uso pelos serviços
+# Se houver algum container rabbitmq já em operação, comentar este serviço
+  rabbitmq:
+    container_name: rabbitmq
+    image: rabbitmq:3-management
+    ports:
+      # AMQP protocol port
+      - '5672:5672'
+      # HTTP management UI
+      - '15672:15672'
+    healthcheck:
+      # https://stackoverflow.com/questions/69893966/how-to-check-rabbitmq-connectionhealth-check-up-or-not
+      test: rabbitmq-diagnostics -q ping
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+  micro_service_template:
+    container_name: micro_service_template
+    image: micro_service_template:debug
+    build:
+      context: .
+      dockerfile: ./Dockerfile.debug
+    ports:
+      - 8000:8000
+      - 5677:5677
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+        RABBIT_PASSWORD: "guest"
+        RABBIT_USER: "guest"
+        RABBIT_HOST: "localhost"
+        RABBIT_PORT: "5672"
+        RABBIT_MANAGEMENT_PORT: "15672"
+        GEVENT_SUPPORT: "True"
+    network_mode: host
+    command: ["sh", "-c", "python3 -m debugpy --listen 0.0.0.0:5677 run_nameko.py run --config config.yaml service.service serviceA.service "]

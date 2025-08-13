@@ -1,0 +1,59 @@
+services:
+# Sobe o serviço do Rabbit MQ para uso pelos serviços
+# Se houver algum container rabbitmq já em operação, comentar este serviço
+  rabbitmq:
+    container_name: rabbitmq
+    image: rabbitmq:3-management
+    ports:
+      # AMQP protocol port
+      - '5672:5672'
+      # HTTP management UI
+      - '15672:15672'
+    restart: always
+    networks:
+      - network1
+    healthcheck:
+      # https://stackoverflow.com/questions/69893966/how-to-check-rabbitmq-connectionhealth-check-up-or-not
+      test: rabbitmq-diagnostics -q ping
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+  micro_service_template:
+    container_name: micro_service_template
+    image: micro_service_template:prod
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    ports:
+      - 8000:8000
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+        RABBIT_PASSWORD: "guest"
+        RABBIT_USER: "guest"
+        RABBIT_HOST: "rabbitmq"
+        RABBIT_PORT: "5672"
+        RABBIT_MANAGEMENT_PORT: "15672"
+        GEVENT_SUPPORT: "True"
+    command: "python3 run_nameko.py run --config config.yaml service.service serviceA.service"
+    networks:
+      - network1
+# No caso de criar uma rede de serviços, esta rede será usada pelos outros containers
+networks:
+  network1:
+    name: micro_service
+    attachable: true
+    ipam:
+      driver: default
+      # config:
+      #   - subnet: 172.18.0.0/16
+      #     ip_range: 172.18.5.0/24
+      #     gateway: 172.18.0.1
+
+# Se uma rede já existir para os serviços, trocar para abaixo
+# networks:
+#   network1:
+#     name: micro_service
+#     external: true
